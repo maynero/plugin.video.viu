@@ -192,19 +192,19 @@ class ViuPlugin(object):
 
         data = self.make_get_request(
             common.VIU_COLLECTION_URL.format(
-                self.region,
-                self.site_setting.area_id,
-                self.site_setting.language_flag_id,
-                container_id,
-                settings.get_item_limit(),
-                start_offset,
+                region=self.region,
+                area_id=self.site_setting.area_id,
+                language_flag_id=self.site_setting.language_flag_id,
+                category_id=container_id,
+                length=settings.get_item_limit(),
+                offset=start_offset,
             )
         )
         series = data.get("data").get("series")
         series_total = data.get("data").get("category_series_total")[0]
 
         for product in series:
-            product_id = product.get("product_id")
+            product_id = product.get("series_id")
             product_name = product["name"]
             product_desc = product.get("description")
             is_movie = product["is_movie"]
@@ -242,20 +242,16 @@ class ViuPlugin(object):
         xbmcplugin.setPluginCategory(self.handle, title)
 
         data = self.make_get_request(
-            common.VIU_PRODUCT_URL.format(
-                self.region,
-                self.site_setting.area_id,
-                self.site_setting.language_flag_id,
-                category_id,
+            common.VIU_PRODUCTS_URL.format(
+                region=self.region,
+                area_id=self.site_setting.area_id,
+                language_flag_id=self.site_setting.language_flag_id,
+                product_id=category_id,
             )
         )
 
-        for product in data.get("data").get("series").get("product"):
-            self.add_video_item(
-                data.get("data").get("series").get("name"),
-                product,
-                data.get("data").get("series").get("tag"),
-            )
+        for product in data.get("data").get("product_list"):
+            self.add_video_item(product.get("synopsis"), product, None,)
 
         xbmcplugin.addSortMethod(self.handle, xbmcplugin.SORT_METHOD_LABEL)
         xbmcplugin.endOfDirectory(self.handle)
@@ -303,18 +299,13 @@ class ViuPlugin(object):
             self.handle, f"{common.ADDON.getLocalizedString(33102)} / {query}"
         )
 
-        body = {
-            "keyword": [query],
-            "url": common.VIU_SEARCH_API_URL.format(self.site_setting.language_flag_id),
-        }
-
-        data = self.make_post_request(
+        data = self.make_get_request(
             common.VIU_SEARCH_URL.format(
-                self.region,
-                self.site_setting.area_id,
-                self.site_setting.language_flag_id,
-            ),
-            body=body,
+                region=self.region,
+                area_id=self.site_setting.area_id,
+                language_flag_id=self.site_setting.language_flag_id,
+                query=query,
+            )
         )
 
         series_list = data.get("data").get("series")
@@ -419,14 +410,12 @@ class ViuPlugin(object):
 
     def add_video_item(self, name, video_info, genres=None, context_menu=None):
         is_movie = video_info.get("is_movie", 0)
-        sequence = video_info.get("number", video_info.get("product_number", ""))
+        sequence = video_info.get("number")
         synopsis = video_info["synopsis"]
         user_level = video_info.get("user_level", 0)
         image = video_info.get("cover_image_url")
-        content_id = video_info.get("product_id", video_info.get("id"))
-        product_start_time = video_info.get(
-            "schedule_start_time", video_info.get("product_schedule_start_time")
-        )
+        content_id = video_info.get("product_id")
+        product_start_time = video_info.get("schedule_start_time")
         start_time = datetime.now()
 
         if product_start_time is not None:
@@ -573,10 +562,10 @@ class ViuPlugin(object):
         """
         data = self.make_get_request(
             common.VIU_PRODUCT_URL.format(
-                self.region,
-                self.site_setting.area_id,
-                self.site_setting.language_flag_id,
-                product_id,
+                region=self.region,
+                area_id=self.site_setting.area_id,
+                language_flag_id=self.site_setting.language_flag_id,
+                product_id=product_id,
             )
         )
         LOG.info("play_video: %s", data)
