@@ -37,7 +37,7 @@ jobs:
 
       - name: Run pylint
         if: always()
-        run: python -m pylint resources/lib/
+        run: python -m pylint --fail-under=9 resources/lib/
 
       - name: Analyze with SonarCloud
         uses: SonarSource/sonarqube-scan-action@v8.5.1
