@@ -16,7 +16,6 @@ from resources.lib import model, kodiutils, settings
 
 LOG = logging.getLogger(__name__)
 
-
 class ViuPlugin(object):
     @staticmethod
     def safe_string(content):
@@ -88,6 +87,7 @@ class ViuPlugin(object):
 
         # Static data
         self.platform = ""
+
         self.session = requests.Session()
 
         # Initialise the token.
@@ -164,10 +164,14 @@ class ViuPlugin(object):
             and settings.get_username() is not None
             and settings.get_password() is not None
         ):
+            LOG.info("Login URL: %s", common.VIU_LOGIN_URL)
+            LOG.info("Session cookies: %s", list(self.session.cookies.keys()))
+
             body = {
                 "email": settings.get_username(),
                 "password": settings.get_password(),
                 "provider": "email",
+                "one-time-token": "872dde6cc8f45314e9e08fdc5f7a55555cc43658c72723a07c8394420491c3cb",
             }
             data = self.make_post_request(url=common.VIU_LOGIN_URL, body=body)
             LOG.info("_get_user_status, auth: %s", data)
@@ -187,19 +191,25 @@ class ViuPlugin(object):
         )
         return user_status
 
+    def get_default_query_params(self):
+        return {
+            "area_id": self.site_setting.area_id,
+            "language_flag_id": self.site_setting.language_flag_id,
+            "areaId": self.site_setting.area_id,
+            "languageFlagId": self.site_setting.language_flag_id,
+            "countryCode": self.region,
+        }
+
     def list_collections(self, container_id, start_offset, container_name):
         xbmcplugin.setPluginCategory(self.handle, container_name)
 
-        data = self.make_get_request(
-            common.VIU_COLLECTION_URL.format(
-                region=self.region,
-                area_id=self.site_setting.area_id,
-                language_flag_id=self.site_setting.language_flag_id,
-                category_id=container_id,
-                length=settings.get_item_limit(),
-                offset=start_offset,
-            )
-        )
+        query_params = self.get_default_query_params()
+        query_params.update({
+            "length": settings.get_item_limit(),
+            "offset": start_offset,
+            "category_id": container_id
+        })
+        data = self.make_get_request(f"{common.VIU_COLLECTION_URL}&{urlencode(query_params)}")
         series = data.get("data").get("series")
         series_total = data.get("data").get("category_series_total")[0]
 
@@ -241,14 +251,11 @@ class ViuPlugin(object):
         # Set plugin category. It is displayed in some skins as the name of the current section.
         xbmcplugin.setPluginCategory(self.handle, title)
 
-        data = self.make_get_request(
-            common.VIU_PRODUCTS_URL.format(
-                region=self.region,
-                area_id=self.site_setting.area_id,
-                language_flag_id=self.site_setting.language_flag_id,
-                product_id=category_id,
-            )
-        )
+        query_params = self.get_default_query_params()
+        query_params.update({
+            "series_id": category_id
+        })
+        data = self.make_get_request(f"{common.VIU_PRODUCTS_URL}&{urlencode(query_params)}")
 
         for product in data.get("data").get("product_list"):
             self.add_video_item(product.get("synopsis"), product, None,)
@@ -299,23 +306,16 @@ class ViuPlugin(object):
             self.handle, f"{common.ADDON.getLocalizedString(33102)} / {query}"
         )
 
-        data = self.make_get_request(
-            common.VIU_SEARCH_URL.format(
-                region=self.region,
-                area_id=self.site_setting.area_id,
-                language_flag_id=self.site_setting.language_flag_id,
-                query=query,
-            )
-        )
-
+        query_params = self.get_default_query_params()
+        query_params.update({
+            "keyword": query
+        })
+        data = self.make_get_request(f"{common.VIU_SEARCH_URL}&{urlencode(query_params)}")
         series_list = data.get("data").get("series")
-        product_list = data.get("data").get("product")
 
         if (
             not series_list
             and series_list is None
-            and not product_list
-            and product_list is None
         ):
             kodiutils.notification(
                 common.ADDON.getLocalizedString(33000),
@@ -336,10 +336,6 @@ class ViuPlugin(object):
                     )
                 else:
                     self.add_video_item(series.get("name"), series)
-
-        if product_list and product_list is not None:
-            for product in product_list:
-                self.add_video_item(product.get("series_name"), product)
 
         xbmcplugin.addSortMethod(self.handle, xbmcplugin.SORT_METHOD_LABEL)
         xbmcplugin.endOfDirectory(self.handle)
@@ -411,7 +407,7 @@ class ViuPlugin(object):
     def add_video_item(self, name, video_info, genres=None, context_menu=None):
         is_movie = video_info.get("is_movie", 0)
         sequence = video_info.get("number")
-        synopsis = video_info["synopsis"]
+        synopsis = video_info.get('description', '')
         user_level = video_info.get("user_level", 0)
         image = video_info.get("cover_image_url")
         content_id = video_info.get("product_id")
@@ -423,8 +419,10 @@ class ViuPlugin(object):
 
         if is_movie == 1:
             title = name
+            mediatype = "movie"
         else:
-            title = f"{sequence}. {name} - {synopsis}"
+            title = f"{sequence}. {name}"
+            mediatype = "episode"
 
         # Tag items that are not release yet
         if start_time > datetime.now():
@@ -448,7 +446,7 @@ class ViuPlugin(object):
                 "title": title,
                 "genre": ", ".join(all_genre),
                 "plot": synopsis,
-                "mediatype": "video",
+                "mediatype": mediatype,
             },
         )
 
@@ -560,14 +558,11 @@ class ViuPlugin(object):
         """
         Play a video by the provided path.
         """
-        data = self.make_get_request(
-            common.VIU_PRODUCT_URL.format(
-                region=self.region,
-                area_id=self.site_setting.area_id,
-                language_flag_id=self.site_setting.language_flag_id,
-                product_id=product_id,
-            )
-        )
+        query_params = self.get_default_query_params()
+        query_params.update({
+            "product_id": product_id
+        })
+        data = self.make_get_request(f"{common.VIU_PRODUCT_URL}&{urlencode(query_params)}")
         LOG.info("play_video: %s", data)
 
         product = data.get("data").get("current_product")
@@ -703,6 +698,7 @@ class ViuPlugin(object):
         """
         Main routing function which parses the plugin param string and handles it appropirately.
         """
+
         # Check the parameters passed to the plugin
         LOG.info("handling route params -- %s", self.params)
         if self.params:

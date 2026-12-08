@@ -10,21 +10,24 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        repo: ['maynero/repository.kodinewbs']
+        repo: ["maynero/repository.kodinewbs"]
     permissions:
       contents: write
     steps:
       - name: Checkout code
-        uses: actions/checkout@v2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
       - name: Build zip files
         run: |
           sudo apt-get update
           sudo apt-get install libxml2-utils
           make build release=1
+
       - name: Get zip filename
         id: get-zip-filename
         run: |
           echo ::set-output name=zip-filename::$(cd ..;ls plugin.video.viu*.zip | head -1)
+
       - name: Get body
         id: get-body
         run: |
@@ -34,15 +37,17 @@ jobs:
           description="${description//$'\n'/'%0A'}"
           description="${description//$'\r'/'%0D'}"
           echo ::set-output name=body::$description
+
       - name: Create GitHub Release
         id: create_release
-        uses: ncipollo/release-action@v1
+        uses: step-security/release-action@v1.21.0
         with:
           artifacts: ../${{ steps.get-zip-filename.outputs.zip-filename }}
           body: ${{ steps.get-body.outputs.body }}
           prerelease: false
+
       - name: Dispatch
-        uses: peter-evans/repository-dispatch@v1
+        uses: step-security/repository-dispatch@v4.0.2
         with:
           token: ${{ secrets.PAT }}
           repository: ${{ matrix.repo }}
