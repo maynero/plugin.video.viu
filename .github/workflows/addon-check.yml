@@ -14,10 +14,11 @@ jobs:
     name: Kodi addon checker
     steps:
       - name: Checkout
-        uses: actions/checkout@v2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
       - name: Kodi addon checker validation
         id: kodi-addon-checker
-        uses: xbmc/action-kodi-addon-checker@master
+        uses: xbmc/action-kodi-addon-checker@bb039866a069b05013bccedd3343666a406dc79e
         with:
           kodi-version: matrix
           addon-id: ${{ github.event.repository.name }}

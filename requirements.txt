@@ -9,4 +9,3 @@ xmlschema
 Kodistubs==19.0.3
 httpx[http2]
 beautifulsoup4
-curl_cffi
