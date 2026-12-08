@@ -2,54 +2,75 @@ name: Release
 on:
   push:
     tags:
-      - "v*"
+      - 'v*'
+      - '*-dev'
+
 jobs:
   build:
-    if: github.event.base_ref == 'refs/heads/master'
-    name: Publish release
+    if: github.repository == 'maynero/plugin.video.viu' || github.event_name == 'workflow_dispatch'
+    name: Publish Release
     runs-on: ubuntu-latest
-    strategy:
-      matrix:
-        repo: ["maynero/repository.kodinewbs"]
     permissions:
       contents: write
+
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
-      - name: Build zip files
-        run: |
-          sudo apt-get update
-          sudo apt-get install libxml2-utils
-          make build release=1
-
-      - name: Get zip filename
-        id: get-zip-filename
-        run: |
-          echo ::set-output name=zip-filename::$(cd ..;ls plugin.video.viu*.zip | head -1)
-
-      - name: Get body
-        id: get-body
-        run: |
-          description=$(sed '1,/^## Releases$/d;/## v[0-9\.]* ([0-9-]*)/d;/^$/,$d' README.md)
-          echo $description
-          description="${description//'%'/'%25'}"
-          description="${description//$'\n'/'%0A'}"
-          description="${description//$'\r'/'%0D'}"
-          echo ::set-output name=body::$description
-
-      - name: Create GitHub Release
-        id: create_release
-        uses: step-security/release-action@v1.21.0
+      - name: Set up Python
+        uses: actions/setup-python@v7.1.0
         with:
-          artifacts: ../${{ steps.get-zip-filename.outputs.zip-filename }}
-          body: ${{ steps.get-body.outputs.body }}
-          prerelease: false
+          python-version: '3.x'
+
+      - name: Read Add-on Version and News
+        id: addon
+        run: |
+          python - <<'EOF' >> "$GITHUB_OUTPUT"
+          import xml.etree.ElementTree as ET
+          root = ET.parse('addon.xml').getroot()
+          news = root.findtext("extension[@point='xbmc.addon.metadata']/news") or ''
+          print('version=' + root.get('version'))
+          print('news<<END_OF_NEWS')
+          print(news.strip())
+          print('END_OF_NEWS')
+          EOF
+
+      - name: Release Status
+        # A tag or version marked alpha, beta or dev (v8.0.0-beta1, 8.0.0~beta1, 7.1.0-dev) is a pre-release.
+        id: release
+        run: |
+          shopt -s extglob
+          tag=${GITHUB_REF/refs\/tags\//}
+          version='${{ steps.addon.outputs.version }}'
+          if [[ $tag == *[-+~]@(alpha|beta|dev)*([.0-9a-z]) || $version == *[-+~]@(alpha|beta|dev)*([.0-9a-z]) ]];
+          then
+            echo "pre-release=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "pre-release=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create Zip
+        id: zip
+        run: |
+          python scripts/package.py
+          echo "filename=dist/plugin.video.viu-${{ steps.addon.outputs.version }}.zip" >> "$GITHUB_OUTPUT"
+
+      - name: Create Draft Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NEWS: ${{ steps.addon.outputs.news }}
+        run: |
+          prerelease=()
+          if [[ '${{ steps.release.outputs.pre-release }}' == 'true' ]]; then
+            prerelease=(--prerelease)
+          fi
+          gh release create "${GITHUB_REF_NAME}" '${{ steps.zip.outputs.filename }}' \
+            --draft "${prerelease[@]}" --title "${GITHUB_REF_NAME}" --notes "${NEWS}"
 
       - name: Dispatch
         uses: step-security/repository-dispatch@v4.0.2
         with:
           token: ${{ secrets.PAT }}
-          repository: ${{ matrix.repo }}
+          repository: maynero/repository.kodinewbs
           event-type: release
           client-payload: '{"ref": "${{ github.ref }}", "sha": "${{ github.sha }}", "module": "maynero/plugin.video.viu", "tag": "${{ github.ref_name }}"}'

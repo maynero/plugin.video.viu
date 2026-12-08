@@ -171,7 +171,6 @@ class ViuPlugin(object):
                 "email": settings.get_username(),
                 "password": settings.get_password(),
                 "provider": "email",
-                "one-time-token": "872dde6cc8f45314e9e08fdc5f7a55555cc43658c72723a07c8394420491c3cb",
             }
             data = self.make_post_request(url=common.VIU_LOGIN_URL, body=body)
             LOG.info("_get_user_status, auth: %s", data)
