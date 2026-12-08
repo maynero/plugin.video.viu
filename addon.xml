@@ -1,11 +1,10 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-<addon id="plugin.video.viu" name="Viu" version="0.0.9+matrix.1" provider-name="maynero">
+<addon id="plugin.video.viu" name="Viu" version="0.0.10+matrix.1" provider-name="maynero">
     <requires>
         <import addon="xbmc.python" version="3.0.0"/>
         <import addon="script.module.routing" version="0.2.0"/>
         <import addon="script.module.requests" version="2.7.0"/>
         <import addon="script.module.beautifulsoup4" version="4.9.3"/>
-        <import addon="script.module.curlcffi" version="0.16.3" optional="true"/>
     </requires>
     <extension point="xbmc.python.pluginsource" library="addon.py">
         <provides>video</provides>
@@ -20,6 +19,9 @@
         <forum></forum>
         <source>https://github.com/maynero/plugin.video.viu</source>
         <news>
+v0.0.10+matrix.1 (2026-12-08)
+- Fix issues due to Viu API changes
+
 v0.0.9+matrix.1 (2023-12-20)
 - Fix issue when loading categories due site changes
 

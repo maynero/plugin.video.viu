@@ -16,13 +16,6 @@ from resources.lib import model, kodiutils, settings
 
 LOG = logging.getLogger(__name__)
 
-try:
-    import curl_cffi.requests as cf_requests
-    HAS_CURL_CFFI = True
-except ImportError as e:
-    LOG.error("curl_cffi is not installed. Falling back to requests library.")
-    HAS_CURL_CFFI = False
-
 class ViuPlugin(object):
     @staticmethod
     def safe_string(content):
@@ -95,10 +88,7 @@ class ViuPlugin(object):
         # Static data
         self.platform = ""
 
-        if HAS_CURL_CFFI:
-            self.session = cf_requests.Session(impersonate="chrome")
-        else:
-            self.session = requests.Session()
+        self.session = requests.Session()
 
         # Initialise the token.
         self.region = (
@@ -174,10 +164,14 @@ class ViuPlugin(object):
             and settings.get_username() is not None
             and settings.get_password() is not None
         ):
+            LOG.info("Login URL: %s", common.VIU_LOGIN_URL)
+            LOG.info("Session cookies: %s", list(self.session.cookies.keys()))
+
             body = {
                 "email": settings.get_username(),
                 "password": settings.get_password(),
                 "provider": "email",
+                "one-time-token": "872dde6cc8f45314e9e08fdc5f7a55555cc43658c72723a07c8394420491c3cb",
             }
             data = self.make_post_request(url=common.VIU_LOGIN_URL, body=body)
             LOG.info("_get_user_status, auth: %s", data)
@@ -704,6 +698,7 @@ class ViuPlugin(object):
         """
         Main routing function which parses the plugin param string and handles it appropirately.
         """
+
         # Check the parameters passed to the plugin
         LOG.info("handling route params -- %s", self.params)
         if self.params:
