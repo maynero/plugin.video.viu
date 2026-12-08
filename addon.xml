@@ -5,6 +5,7 @@
         <import addon="script.module.routing" version="0.2.0"/>
         <import addon="script.module.requests" version="2.7.0"/>
         <import addon="script.module.beautifulsoup4" version="4.9.3"/>
+        <import addon="script.module.curlcffi" version="0.16.3" optional="true"/>
     </requires>
     <extension point="xbmc.python.pluginsource" library="addon.py">
         <provides>video</provides>
