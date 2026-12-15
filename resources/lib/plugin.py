@@ -71,7 +71,7 @@ class ViuPlugin(object):
         return next(
             filter(
                 lambda product: (int(product.get("number")) == next_ep_num),
-                series.get("product"),
+                series.get("product_list"),
             ),
             None,
         )
@@ -246,13 +246,13 @@ class ViuPlugin(object):
         xbmcplugin.addSortMethod(self.handle, xbmcplugin.SORT_METHOD_LABEL)
         xbmcplugin.endOfDirectory(self.handle)
 
-    def list_products(self, category_id, title):
+    def list_products(self, content_id, title):
         # Set plugin category. It is displayed in some skins as the name of the current section.
         xbmcplugin.setPluginCategory(self.handle, title)
 
         query_params = self.get_default_query_params()
         query_params.update({
-            "series_id": category_id
+            "series_id": content_id
         })
         data = self.make_get_request(f"{common.VIU_PRODUCTS_URL}&{urlencode(query_params)}")
 
@@ -643,12 +643,20 @@ class ViuPlugin(object):
             kodiutils.notification(common.ADDON.getLocalizedString(33105), common.ADDON.getLocalizedString(33106))
             return
 
-        next_product = self.get_next_episode(episode_number, series)
+
+        if not settings.is_upnext_enabled():
+            return
+
+        query_params = self.get_default_query_params()
+        query_params.update({
+            "series_id": series.get("series_id")
+        })
+        products = self.make_get_request(f"{common.VIU_PRODUCTS_URL}&{urlencode(query_params)}")
+        next_product = self.get_next_episode(episode_number, products.get("data"))
         LOG.info("next episode: %s", next_product)
 
         if (
-            not settings.is_upnext_enabled()
-            or next_product is None
+            next_product is None
             or datetime.fromtimestamp(int(next_product["schedule_start_time"]))
             > datetime.now()
         ):

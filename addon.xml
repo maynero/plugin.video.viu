@@ -15,12 +15,12 @@
         <disclaimer lang="en_GB">The use of this add-on may not be legal in your country of residence - please check with your local laws before installing.</disclaimer>
         <language>en</language>
         <platform>all</platform>
-        <license>GPL-3.0</license>
+        <license>GPL-3.0-only</license>
         <forum></forum>
         <source>https://github.com/maynero/plugin.video.viu</source>
         <news>
-v1.0.0 (2026-12-08)
-- Fix issues due to Viu API changes</news>
+v1.0.1 (2026-12-09)
+- Fix Up Next integration</news>
         <assets>
             <icon>resources/media/icon.png</icon>
             <fanart>resources/media/fanart.jpg</fanart>
